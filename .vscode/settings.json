@@ -1,0 +1,105 @@
+{
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "java.server.launchMode": "Standard",
+    "files.exclude": {
+        "**/.git": true,
+        "**/.svn": true,
+        "**/.hg": true,
+        "**/CVS": true,
+        "**/.DS_Store": true,
+        "bin/": true,
+        "**/.classpath": true,
+        "**/.project": true,
+        "**/.settings": true,
+        "**/.factorypath": true,
+        "**/*~": true
+    },
+    "java.test.config": [
+        {
+            "name": "WPIlibUnitTests",
+            "workingDirectory": "${workspaceFolder}/build/jni/release",
+            "vmargs": [
+                "-Djava.library.path=${workspaceFolder}/build/jni/release"
+            ],
+            "env": {
+                "LD_LIBRARY_PATH": "${workspaceFolder}/build/jni/release",
+                "DYLD_LIBRARY_PATH": "${workspaceFolder}/build/jni/release"
+            }
+        },
+    ],
+    "java.test.defaultConfig": "WPIlibUnitTests",
+    "java.import.gradle.annotationProcessing.enabled": false,
+    "java.completion.favoriteStaticMembers": [
+        "org.junit.Assert.*",
+        "org.junit.Assume.*",
+        "org.junit.jupiter.api.Assertions.*",
+        "org.junit.jupiter.api.Assumptions.*",
+        "org.junit.jupiter.api.DynamicContainer.*",
+        "org.junit.jupiter.api.DynamicTest.*",
+        "org.mockito.Mockito.*",
+        "org.mockito.ArgumentMatchers.*",
+        "org.mockito.Answers.*",
+        "edu.wpi.first.units.Units.*"
+    ],
+    "java.completion.filteredTypes": [
+        "java.awt.*",
+        "com.sun.*",
+        "sun.*",
+        "jdk.*",
+        "org.graalvm.*",
+        "io.micrometer.shaded.*",
+        "java.beans.*",
+        "java.util.Base64.*",
+        "java.util.Timer",
+        "java.sql.*",
+        "javax.swing.*",
+        "javax.management.*",
+        "javax.smartcardio.*",
+        "edu.wpi.first.math.proto.*",
+        "edu.wpi.first.math.**.proto.*",
+        "edu.wpi.first.math.**.struct.*",
+    ],
+    "editor.formatOnSave": true,
+    "java.format.settings.url": ".vscode/code-style.xml",
+    "java.sources.organizeImports.staticStarThreshold": 2,
+    "java.compile.nullAnalysis.mode": "disabled",
+    "editor.detectIndentation": false,
+    "editor.codeActionsOnSave": {
+        "source.organizeImports": "explicit"
+    },
+    "files.trimTrailingWhitespace": true,
+    "cSpell.words": [
+        "actionables",
+        "armbased",
+        "assertj",
+        "cancoder",
+        "canivore",
+        "ctre",
+        "deadzone",
+        "descore",
+        "fiducials",
+        "greybacks",
+        "holonomic",
+        "intaking",
+        "megatag",
+        "outtaking",
+        "pidf",
+        "precomputation",
+        "redbacks",
+        "reinit",
+        "retroreflective",
+        "teleop",
+        "txnc",
+        "tync",
+        "unbeach",
+        "unoffset",
+        "untilable"
+    ],
+    "editor.inlayHints.maximumLength": 0,
+    "java.completion.guessMethodArguments": "insertParameterNames",
+    "java.inlayHints.parameterNames.enabled": "all",
+    "java.inlayHints.parameterNames.exclusions": [
+        "(*)"
+    ],
+    "java.inlayHints.variableTypes.enabled": true
+}

@@ -1,0 +1,172 @@
+plugins {
+    id "java"
+    id "edu.wpi.first.GradleRIO" version "2025.3.2"
+}
+
+def ROBOT_MAIN_CLASS = "redbacks.robot.RobotSelector"
+
+// Define my targets (RoboRIO) and artifacts (deployable files)
+// This is added by GradleRIO's backing project DeployUtils.
+deploy {
+    targets {
+        roborio(getTargetTypeClass('RoboRIO')) {
+            // Team number is loaded either from the .wpilib/wpilib_preferences.json
+            // or from command line. If not found an exception will be thrown.
+            // You can use getTeamOrDefault(team) instead of getTeamNumber if you
+            // want to store a team number in this file.
+            team = project.frc.getTeamNumber()
+            debug = project.frc.getDebugOrDefault(false)
+
+            artifacts {
+                // First part is artifact name, 2nd is artifact type
+                // getTargetTypeClass is a shortcut to get the class type using a string
+
+                frcJava(getArtifactTypeClass('FRCJavaArtifact')) {
+                }
+
+                // Static files artifact
+                frcStaticFileDeploy(getArtifactTypeClass('FileTreeArtifact')) {
+                    files = project.fileTree('src/main/deploy')
+                    directory = '/home/lvuser/deploy'
+                    deleteOldFiles = false // Change to true to delete files on roboRIO that no
+                                           // longer exist in deploy directory of this project
+                }
+            }
+        }
+    }
+}
+
+def deployArtifact = deploy.targets.roborio.artifacts.frcJava
+
+// Set to true to use debug for JNI.
+wpi.java.debugJni = false
+
+// Set this to true to enable desktop support.
+def includeDesktopSupport = true
+
+// Function to get vendor dependencies by name, visible to subprojects.
+// See https://github.com/wpilibsuite/native-utils/blob/main/src/main/java/edu/wpi/first/nativeutils/vendordeps/WPIJavaVendorDepsExtension.java
+// to understand why we need to invert the selection.
+allprojects {
+    ext.vendor = { String dependencyName ->
+        def allDeps = wpi.vendor.getDependencySet().collect{ it.dependency.name }
+        def nonMatching = allDeps.findAll{ it != dependencyName }
+
+        if (nonMatching.size() == allDeps.size()) throw new GradleException(
+            """Vendor dependency with name '${dependencyName}' could not be found in project '${project.name}'.\n"""
+            + """Available dependencies: ${allDeps}.""")
+
+        return wpi.java.vendor.java(nonMatching as String[])
+    }
+}
+
+// Defining my dependencies. In this case, WPILib (+ friends), and vendor libraries.
+// Also defines JUnit 5.
+dependencies {
+    implementation project(':Arachne')
+    implementation project(':TeamLibrary')
+    implementation project(':Robot:Common')
+    implementation project(':Robot:Willow')
+
+    implementation vendor('AdvantageKit')
+
+    roborioDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.roborio)
+    roborioDebug wpi.java.vendor.jniDebug(wpi.platforms.roborio)
+
+    roborioRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.roborio)
+    roborioRelease wpi.java.vendor.jniRelease(wpi.platforms.roborio)
+
+    nativeDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.desktop)
+    nativeDebug wpi.java.vendor.jniDebug(wpi.platforms.desktop)
+
+    nativeRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.desktop)
+    nativeRelease wpi.java.vendor.jniRelease(wpi.platforms.desktop)
+}
+
+// Simulation configuration (e.g. environment variables).
+wpi.sim.addGui().defaultEnabled = true
+wpi.sim.addDriverstation()
+
+// Setting up my Jar File. In this case, adding all libraries into the main jar ('fat jar')
+// in order to make them all available at runtime. Also adding the manifest so WPILib
+// knows where to look for our Robot Class.
+jar {
+    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+    from sourceSets.main.allSource
+    manifest edu.wpi.first.gradlerio.GradleRIOPlugin.javaManifest(ROBOT_MAIN_CLASS)
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+}
+
+// Configure jar and deploy tasks
+deployArtifact.jarTask = jar
+wpi.java.configureExecutableTasks(jar)
+
+// ----- AdvantageKit START -----
+task(replayWatch, type: JavaExec) {
+    mainClass = "org.littletonrobotics.junction.ReplayWatch"
+    classpath = sourceSets.main.runtimeClasspath
+}
+// ----- AdvantageKit END -----
+
+allprojects {
+    apply plugin: "java"
+    apply plugin: "edu.wpi.first.GradleRIO"
+
+    java {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    dependencies {
+        implementation wpi.java.deps.wpilib()
+
+        // We only want to load vendordeps once, and all projects should reference the root project for any vendordeps
+        // See https://github.com/wpilibsuite/native-utils/blob/main/src/main/java/edu/wpi/first/nativeutils/vendordeps/WPIVendorDepsExtension.java
+        if (wpi.vendor.getDependencySet().isEmpty()) wpi.vendor.loadFrom(project(':'))
+
+        simulationDebug wpi.sim.enableDebug()
+        simulationRelease wpi.sim.enableRelease()
+
+        testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.1'
+        testImplementation 'org.junit.jupiter:junit-jupiter-params:5.10.1'
+        testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.1'
+        // testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+        testImplementation group: 'org.mockito', name: 'mockito-core', version: '5.11.0'
+        testImplementation group: 'org.mockito', name: 'mockito-junit-jupiter', version: '5.11.0'
+        testImplementation group: 'org.assertj', name: 'assertj-core', version: '3.27.2'
+
+        if (!getName().equals("Arachne")) {
+            implementation project(':Arachne')
+            annotationProcessor project(':Arachne')
+        }
+
+        // ----- AdvantageKit START -----
+        def aKitFile = new File(rootDir.getAbsolutePath() + "/vendordeps/AdvantageKit.json")
+        if (aKitFile.exists()) {
+            def akitJson = new groovy.json.JsonSlurper().parseText(aKitFile.text)
+            annotationProcessor "org.littletonrobotics.akit:akit-autolog:$akitJson.version"
+        }
+        // ----- AdvantageKit END -----
+    }
+
+    sourceSets {
+        test {
+            resources {
+                srcDir "src/test/java"
+            }
+        }
+    }
+
+    test {
+        useJUnitPlatform()
+        systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+    }
+
+    wpi.java.configureTestTasks(test)
+
+    // Configure string concat to always inline compile
+    tasks.withType(JavaCompile) {
+        options.compilerArgs.add '-XDstringConcat=inline'
+    }
+}
